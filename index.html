@@ -1,383 +1,88 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ZAKA — 3D Mine with Lobby Computer</title>
-<style>
-html,body{margin:0;height:100%;overflow:hidden;background:#09121a;color:#fff;font-family:system-ui,Arial,sans-serif}
-canvas{display:block}
-#hud{position:fixed;left:12px;top:12px;z-index:5;max-width:330px;padding:10px 13px;border:1px solid #536a74;border-radius:12px;background:#0d1b22df;pointer-events:none;line-height:1.35}
-#hud strong{color:#f7d58b}#help{font-size:12px;color:#d4e4e6;margin-top:5px}#message{font-size:13px;color:#9be7c5;font-weight:700;margin-top:5px;min-height:18px}
-#start{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 64px));padding:20px;text-align:center;border:1px solid #607c84;border-radius:18px;background:#0d1b22f5}
-#start button{padding:12px 20px;border:0;border-radius:11px;background:#f4c96e;color:#292012;font-size:16px;font-weight:800}#start p{font-size:13px;color:#d4e4e6}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#090b0b">
+  <title>ZAKA: MONSTER MAYHEM VR</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: #f7f7e9;
+      background:
+        radial-gradient(ellipse at 50% 40%, rgba(181, 190, 24, .16), transparent 48%),
+        linear-gradient(145deg, #171a0a 0%, #090b0b 48%, #11150d 100%);
+    }
+    .maze-lines {
+      position: fixed; inset: -15%; pointer-events: none; opacity: .14;
+      background-image: linear-gradient(90deg, transparent 48%, #cbd52a 49%, #cbd52a 50%, transparent 51%),
+                        linear-gradient(0deg, transparent 48%, #cbd52a 49%, #cbd52a 50%, transparent 51%);
+      background-size: 112px 112px;
+      transform: perspective(500px) rotateX(58deg) scale(1.35);
+      transform-origin: center bottom;
+      mask-image: linear-gradient(to bottom, transparent 4%, #000 45%, transparent 100%);
+    }
+    .card {
+      position: relative; width: min(90vw, 560px); padding: 38px 28px 32px;
+      text-align: center; border: 1px solid rgba(220, 226, 87, .34);
+      border-radius: 24px; background: rgba(8, 11, 8, .83);
+      box-shadow: 0 0 60px rgba(190, 198, 29, .12), inset 0 0 32px rgba(190, 198, 29, .04);
+      backdrop-filter: blur(8px);
+    }
+    .eyebrow { color: #d7df46; font-size: 12px; font-weight: 800; letter-spacing: .34em; margin-bottom: 15px; }
+    h1 { margin: 0; line-height: .96; font-size: clamp(38px, 10vw, 68px); font-weight: 1000; letter-spacing: -.055em; text-shadow: 0 4px 26px rgba(207, 220, 40, .17); }
+    h1 span { display: block; color: #d6df35; }
+    .subtitle { margin: 17px 0 30px; color: #c4c8ae; font-size: clamp(13px, 3.4vw, 16px); letter-spacing: .17em; font-weight: 700; }
+    .spinner {
+      width: 54px; height: 54px; margin: 0 auto 20px; border-radius: 50%;
+      border: 5px solid rgba(220, 226, 87, .18); border-top-color: #e1e83d;
+      border-right-color: #a7b51d; animation: spin 1s linear infinite;
+      filter: drop-shadow(0 0 10px rgba(220, 226, 87, .25));
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-label { color: #f0f2d4; font-weight: 800; font-size: 13px; letter-spacing: .24em; }
+    .bar { width: 100%; height: 9px; margin: 16px 0 13px; background: #292d18; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 32%; border-radius: inherit; background: linear-gradient(90deg, #86930f, #f0f34b, #b7c52b); animation: loading 2.8s ease-in-out infinite; box-shadow: 0 0 16px rgba(220, 226, 87, .55); }
+    @keyframes loading { 0% { transform: translateX(-105%); width: 32%; } 55% { transform: translateX(150%); width: 48%; } 100% { transform: translateX(330%); width: 32%; } }
+    #status { min-height: 20px; color: #aeb39a; font-size: 12px; letter-spacing: .05em; }
+    .note { margin: 27px 0 0; padding-top: 17px; border-top: 1px solid rgba(220, 226, 87, .16); color: #777e68; font-size: 11px; line-height: 1.5; }
+    .dots::after { content: ''; animation: dots 1.3s steps(4, end) infinite; }
+    @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75%,100% { content: '...'; } }
+    @media (max-height: 520px) { .card { padding: 20px; } .subtitle { margin: 10px 0 15px; } .spinner { width: 38px; height: 38px; margin-bottom: 12px; } .note { margin-top: 15px; padding-top: 10px; } }
+  </style>
 </head>
 <body>
-<div id="hud">
- <strong>ZAKA: MONSTER MAYHEM VR — COMPUTER SPAWN</strong><br>
- ⛏️ Ore bag: <span id="bag">0</span>/10 &nbsp; 💰 Coins: <span id="coins">0</span>
- <div id="help">You spawn facing the computer. Point at MONKEY MINING and press the trigger. Swing your low arms to move; point at crystals and press trigger to mine.</div>
- <div id="message">Walk up to the computer and start your mine!</div>
-</div>
-<div id="start">
- <h2>🦍 ZAKA — Main Lobby</h2>
- <p>You now spawn facing the big 3D computer terminal.</p>
- <p>Press Start, then Enter VR. Point at MONKEY MINING on the computer screen and press your controller trigger.</p>
- <button id="go">Enter Lobby</button>
- <p>Quest Browser needs the page hosted on HTTPS for WebXR. This is a controller-based 3D prototype, not a standalone Quest app.</p>
-</div>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
-
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x0b1720);
-scene.fog=new THREE.Fog(0x0b1720,15,34);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,90);
-const rig=new THREE.Group();scene.add(rig);
-rig.position.set(0,0,5);
-camera.position.set(0,1.65,0);rig.add(camera);
-
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-renderer.setSize(innerWidth,innerHeight);
-renderer.xr.enabled=true;
-renderer.xr.setReferenceSpaceType('local-floor');
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.12;
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xc5d7df,0x242b2d,1.15));
-const keyLight=new THREE.DirectionalLight(0xffe6c8,2.7);
-keyLight.position.set(-5,9,4);keyLight.castShadow=true;keyLight.shadow.mapSize.set(1024,1024);scene.add(keyLight);
-const caveLight=new THREE.PointLight(0x76b7c8,17,18);caveLight.position.set(1,3,-4);scene.add(caveLight);
-const amberLight=new THREE.PointLight(0xffad6a,11,13);amberLight.position.set(-6,2,-5);scene.add(amberLight);
-const softFill=new THREE.PointLight(0xa6c9d2,5,12);softFill.position.set(6,2,4);scene.add(softFill);
-
-const material=(color,rough=.85,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
-function makeNoiseTexture(base, speckle, size=256){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
- const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
- for(let i=0;i<4200;i++){
-  const x=Math.random()*size,y=Math.random()*size,r=.4+Math.random()*2.2;
-  ctx.globalAlpha=.04+Math.random()*.15;ctx.fillStyle=speckle;
-  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
- }
- ctx.globalAlpha=1;
- const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
- tex.colorSpace=THREE.SRGBColorSpace;return tex;
-}
-const floorTexture=makeNoiseTexture('#41484a','#c0b9a2');
-floorTexture.repeat.set(8,8);
-const rockTexture=makeNoiseTexture('#667078','#d4c8ad');
-rockTexture.repeat.set(2,2);
-const groundMat=new THREE.MeshStandardMaterial({color:0xb1aaa0,map:floorTexture,roughness:.96});
-const rockMat=new THREE.MeshStandardMaterial({color:0x9ca5a5,map:rockTexture,roughness:.98});
-const darkRockMat=material(0x303a40,.98);
-const floor=new THREE.Mesh(new THREE.CircleGeometry(18,64),groundMat);
-floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
-
-// Cave walls remain low-profile with open sight lines.
-for(let i=0;i<38;i++){
- const a=i/38*Math.PI*2,radius=13.7+(Math.random()-.5)*1.1,h=2.3+Math.random()*2.2;
- const m=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),i%3===0?darkRockMat:rockMat);
- m.position.set(Math.cos(a)*radius,h*.45,Math.sin(a)*radius);
- m.scale.set(.55+Math.random()*.55,h,.55+Math.random()*.55);
- m.rotation.set(Math.random()*.25,Math.random()*Math.PI,Math.random()*.2);
- m.castShadow=true;m.receiveShadow=true;scene.add(m);
-}
-for(let i=0;i<9;i++){
- const a=i/9*Math.PI*2;
- const rib=new THREE.Mesh(new THREE.CylinderGeometry(.035,.06,3.8,7),material(0x566169));
- rib.position.set(Math.cos(a)*10.8,3.15,Math.sin(a)*10.8);
- rib.rotation.z=Math.cos(a)*.28;rib.rotation.x=Math.sin(a)*.28;scene.add(rib);
-}
-for(let i=0;i<18;i++){
- const a=Math.random()*Math.PI*2,r=8+Math.random()*4;
- const stal=new THREE.Mesh(new THREE.ConeGeometry(.15+Math.random()*.18,.7+Math.random()*.8,6),darkRockMat);
- stal.position.set(Math.cos(a)*r,3.6+Math.random()*1.3,Math.sin(a)*r);stal.rotation.x=Math.PI;scene.add(stal);
-}
-for(let i=0;i<40;i++){
- const a=Math.random()*Math.PI*2,r=2+Math.random()*10,s=.12+Math.random()*.22;
- const pebble=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rockMat);
- pebble.position.set(Math.cos(a)*r,-.025,Math.sin(a)*r);pebble.scale.y=.35;pebble.rotation.y=Math.random()*6;scene.add(pebble);
-}
-// A few broad ceiling ribs and mineral seams make the cave feel less like a plain arena.
-for(let i=0;i<7;i++){
- const a=i/7*Math.PI*2;
- const rib=new THREE.Mesh(new THREE.TorusGeometry(10.2,.075,7,48,Math.PI*.72),material(0x586267,.96));
- rib.rotation.x=Math.PI/2;rib.rotation.z=a;rib.position.set(0,4.35,0);scene.add(rib);
-}
-for(let i=0;i<22;i++){
- const a=Math.random()*Math.PI*2,r=6+Math.random()*6;
- const seam=new THREE.Mesh(new THREE.BoxGeometry(.035,.025,1.0+Math.random()),material(0x667074,.9));
- seam.position.set(Math.cos(a)*r,.02,Math.sin(a)*r);seam.rotation.y=a;scene.add(seam);
-}
-
-// Main lobby computer: positioned directly in front of the spawn point.
-const computerGroup=new THREE.Group();
-scene.add(computerGroup);
-const darkCase=material(0x11191e,.42,.34),screenFrame=material(0x26343b,.38,.42);
-const brushedMetal=material(0x59666b,.42,.62),rubber=material(0x15191b,.92);
-const deskTop=new THREE.Mesh(new THREE.BoxGeometry(2.35,.13,.92),material(0x584b3b,.78));
-deskTop.position.set(0,.98,2.36);deskTop.castShadow=true;deskTop.receiveShadow=true;computerGroup.add(deskTop);
-for(const x of [-1.03,1.03]){
- const leg=new THREE.Mesh(new THREE.BoxGeometry(.12,.95,.12),darkCase);
- leg.position.set(x,.49,2.43);computerGroup.add(leg);
-}
-const monitorBack=new THREE.Mesh(new THREE.BoxGeometry(1.82,1.24,.17),darkCase);
-monitorBack.position.set(0,1.91,2.48);monitorBack.castShadow=true;computerGroup.add(monitorBack);
-const monitorRim=new THREE.Mesh(new THREE.BoxGeometry(1.72,1.13,.025),screenFrame);
-monitorRim.position.set(0,1.94,2.382);computerGroup.add(monitorRim);
-const cameraDot=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),brushedMetal);
-cameraDot.position.set(0,2.48,2.36);computerGroup.add(cameraDot);
-const monitorStand=new THREE.Mesh(new THREE.BoxGeometry(.19,.28,.16),screenFrame);
-monitorStand.position.set(0,1.28,2.48);computerGroup.add(monitorStand);
-const monitorFoot=new THREE.Mesh(new THREE.BoxGeometry(.62,.06,.36),screenFrame);
-monitorFoot.position.set(0,1.15,2.48);computerGroup.add(monitorFoot);
-
-// Keyboard with individual low-profile keys.
-const keyboardBase=new THREE.Mesh(new THREE.BoxGeometry(1.05,.055,.34),rubber);
-keyboardBase.position.set(-.05,1.075,2.92);keyboardBase.rotation.x=-.035;computerGroup.add(keyboardBase);
-for(let row=0;row<4;row++){
- for(let col=0;col<13;col++){
-  const key=new THREE.Mesh(new THREE.BoxGeometry(.061,.018,.052),material((row===0&&col===0)?0x6a8a82:0x69757a,.55));
-  key.position.set(-.52+col*.078,1.112,2.80+row*.073);computerGroup.add(key);
- }
-}
-const mouse=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),material(0x202a30,.42,.18));
-mouse.scale.set(.075,.035,.115);mouse.position.set(.72,1.11,2.87);computerGroup.add(mouse);
-const mouseWheel=new THREE.Mesh(new THREE.BoxGeometry(.012,.012,.04),brushedMetal);
-mouseWheel.position.set(.72,1.145,2.84);computerGroup.add(mouseWheel);
-
-// Desktop tower standing beside the desk, with ventilation and status lights.
-const tower=new THREE.Mesh(new THREE.BoxGeometry(.48,.92,.62),darkCase);
-tower.position.set(1.48,.48,2.43);tower.castShadow=true;computerGroup.add(tower);
-const towerFront=new THREE.Mesh(new THREE.BoxGeometry(.39,.78,.018),screenFrame);
-towerFront.position.set(1.48,.48,2.113);computerGroup.add(towerFront);
-for(let i=0;i<8;i++){
- const vent=new THREE.Mesh(new THREE.BoxGeometry(.24,.012,.012),brushedMetal);
- vent.position.set(1.48,.25+i*.045,2.096);computerGroup.add(vent);
-}
-const powerLed=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshBasicMaterial({color:0x62e6b2}));
-powerLed.position.set(1.48,.82,2.085);computerGroup.add(powerLed);
-const pcGlow=new THREE.PointLight(0x42cfa0,.65,1.4);pcGlow.position.set(1.48,.85,2.02);computerGroup.add(pcGlow);
-
-// Screen texture, facing the player standing at +Z.
-const screenCanvas=document.createElement('canvas');screenCanvas.width=768;screenCanvas.height=512;
-const screenCtx=screenCanvas.getContext('2d');
-const screenTexture=new THREE.CanvasTexture(screenCanvas);screenTexture.colorSpace=THREE.SRGBColorSpace;
-const screenMaterial=new THREE.MeshBasicMaterial({map:screenTexture});
-const monitorScreen=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.02),screenMaterial);
-monitorScreen.position.set(0,1.94,2.568);computerGroup.add(monitorScreen);
-let miningStarted=false;
-function drawScreen(){
- const c=screenCtx;c.clearRect(0,0,768,512);
- const grad=c.createLinearGradient(0,0,768,512);grad.addColorStop(0,'#101d27');grad.addColorStop(1,'#182a33');
- c.fillStyle=grad;c.fillRect(0,0,768,512);
- c.fillStyle='#213944';c.fillRect(0,0,768,56);
- c.fillStyle='#a9eee0';c.font='bold 23px Arial';c.fillText('ZAKA  /  MONKEY NETWORK',28,36);
- c.fillStyle='#e7f0f0';c.font='bold 35px Arial';c.fillText('MAIN COMPUTER',34,115);
- c.fillStyle='#91aab3';c.font='18px Arial';c.fillText('Welcome back. Choose an activity to continue.',36,151);
- c.strokeStyle='#38545d';c.lineWidth=2;c.strokeRect(28,176,712,270);
- const modes=[['BE THE MONSTER','Survive the Backrooms'],['DON’T SPLASH','Stay above the water'],['SANDBOX','Build and break things'],['MONKEY MINING','Collect rare ores']];
- for(let i=0;i<4;i++){
-  const y=190+i*58;
-  c.fillStyle=(i===3&&!miningStarted)?'#295f51':'#223943';
-  roundRect(c,44,y,680,48,8);c.fill();
-  c.fillStyle='#eef7f5';c.font='bold 20px Arial';c.fillText(modes[i][0],62,y+21);
-  c.fillStyle='#9bb5bd';c.font='15px Arial';c.fillText(modes[i][1],62,y+39);
-  if(i===3){c.fillStyle='#b8ebd9';c.font='bold 15px Arial';c.fillText(miningStarted?'ACTIVE':'SELECT',628,y+29);}
- }
- c.fillStyle='#8fa8b0';c.font='15px Arial';c.fillText('CONTROLLER: POINT AT A MODE AND PRESS TRIGGER',36,485);
- screenTexture.needsUpdate=true;
-}
-function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
-drawScreen();
-const terminalButton=new THREE.Mesh(new THREE.BoxGeometry(1.46,.39,.055),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
-terminalButton.position.set(0,1.72,2.615);terminalButton.userData.terminal=true;computerGroup.add(terminalButton);
-const monitorLed=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),new THREE.MeshBasicMaterial({color:0x65efbd}));
-monitorLed.position.set(.78,1.39,2.58);computerGroup.add(monitorLed);
-const ledLight=new THREE.PointLight(0x65efbd,1.4,2);ledLight.position.copy(monitorLed.position);computerGroup.add(ledLight);
-const cableCurve=new THREE.CatmullRomCurve3([
- new THREE.Vector3(.58,1.08,2.49),new THREE.Vector3(.62,.98,2.32),
- new THREE.Vector3(.72,.76,2.18),new THREE.Vector3(1.28,.05,2.18)
-]);
-const cable=new THREE.Mesh(new THREE.TubeGeometry(cableCurve,28,.018,6,false),rubber);computerGroup.add(cable);
-function activateTerminal(){
- miningStarted=!miningStarted;drawScreen();
- if(miningStarted)say('Mining started! Swing your arms and collect glowing ores.');
- else say('Back at the lobby computer. Select START MINING when ready.');
-}
-
-// Ore clusters.
-const oreTypes=[
- {name:'Stone',color:0x9caab1,value:5},{name:'Coal',color:0x46515c,value:15},
- {name:'Iron',color:0xb9a39a,value:30},{name:'Gold',color:0xffc64a,value:100},
- {name:'Diamond',color:0x57e6ef,value:500},{name:'Rainbow Crystal',color:0xe879ef,value:2500}
-],ores=[];
-function addOre(x,y,z,type){
- const t=oreTypes[type],group=new THREE.Group();group.position.set(x,y,z);
- const cluster=new THREE.Group();
- for(let j=0;j<3;j++){
-  const shard=new THREE.Mesh(new THREE.OctahedronGeometry(.19+Math.random()*.12,0),
-   new THREE.MeshStandardMaterial({color:t.color,emissive:t.color,emissiveIntensity:1.05,metalness:.15,roughness:.27}));
-  shard.position.set((Math.random()-.5)*.28,j*.12,(Math.random()-.5)*.23);
-  shard.rotation.set(Math.random(),Math.random(),Math.random());shard.scale.y=1.55;shard.castShadow=true;cluster.add(shard);
- }
- group.add(cluster);const glow=new THREE.PointLight(t.color,2.1,2.7);glow.position.y=.12;group.add(glow);
- group.userData={ore:true,name:t.name,value:t.value,hp:3};scene.add(group);ores.push(group);
-}
-for(let i=0;i<20;i++){const a=Math.random()*Math.PI*2,r=3.1+Math.random()*8;addOre(Math.cos(a)*r,.22+Math.random()*.35,Math.sin(a)*r,Math.floor(Math.random()*oreTypes.length))}
-
-// Ore selling station at the far end of the cave.
-const sellBox=new THREE.Mesh(new THREE.BoxGeometry(.78,.92,.72),material(0x287a61,.5,.15));
-sellBox.position.set(0,.46,-10);sellBox.castShadow=true;scene.add(sellBox);
-const sellScreen=new THREE.Mesh(new THREE.BoxGeometry(.54,.32,.035),new THREE.MeshStandardMaterial({color:0x8bf2c0,emissive:0x247d55,emissiveIntensity:.7}));
-sellScreen.position.set(0,.62,-9.62);scene.add(sellScreen);
-const sellLamp=new THREE.PointLight(0x5de6a8,5,4);sellLamp.position.set(0,1.4,-10);scene.add(sellLamp);
-
-let bag=0,coins=0;
-const bagEl=document.querySelector('#bag'),coinsEl=document.querySelector('#coins'),message=document.querySelector('#message');
-function say(text){message.textContent=text}
-function updateHud(){bagEl.textContent=bag;coinsEl.textContent=coins}
-function mine(ore){
- if(!ore||!ore.userData.ore)return;
- ore.userData.hp--;ore.scale.multiplyScalar(.94);
- if(ore.userData.hp<=0){
-  if(bag>=10){say('Bag full — visit the green selling station.');ore.userData.hp=1;ore.scale.setScalar(1);return}
-  bag++;say('Collected '+ore.userData.name+'!');scene.remove(ore);
-  const index=ores.indexOf(ore);if(index>=0)ores.splice(index,1);updateHud();
-  setTimeout(()=>{if(ores.length<20)addOre((Math.random()-.5)*18,.28,(Math.random()-.5)*18,Math.floor(Math.random()*oreTypes.length))},4000);
- }else say('Crack! Hit it a couple more times.');
-}
-function sell(){if(!bag){say('Your bag is empty.');return}const earned=bag*25;coins+=earned;bag=0;updateHud();say('Sold your ores for '+earned+' coins!')}
-
-const raycaster=new THREE.Raycaster();
-function interactFromRay(origin,direction){
- raycaster.set(origin,direction);
- const buttonHit=raycaster.intersectObject(terminalButton,false);
- if(buttonHit.length && buttonHit[0].distance<5){activateTerminal();return true}
- const oreHits=raycaster.intersectObjects(ores,true);
- if(oreHits.length){
-  let object=oreHits[0].object;while(object&&!object.userData.ore)object=object.parent;
-  if(object){mine(object);return true}
- }
- const sellHits=raycaster.intersectObject(sellBox,false);
- if(sellHits.length){sell();return true}
- return false;
-}
-function aimMine(controller){
- const origin=new THREE.Vector3();controller.getWorldPosition(origin);
- const direction=new THREE.Vector3(0,0,-1).applyQuaternion(controller.getWorldQuaternion(new THREE.Quaternion()));
- interactFromRay(origin,direction);
-}
-
-// Slim monkey forearms, palms and fingers.
-const skin=material(0x9a6849,.72),handSkin=material(0xb47c55,.7),fingerSkin=material(0xa8724e,.7);
-const upAxis=new THREE.Vector3(0,1,0),arms=[];
-function makeSegment(radiusTop,radiusBottom,mat){
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,1,9),mat);mesh.castShadow=true;scene.add(mesh);return mesh;
-}
-function placeSegment(mesh,start,end){
- const delta=end.clone().sub(start),length=Math.max(.04,delta.length());
- mesh.position.copy(start).add(end).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(upAxis,delta.normalize());mesh.scale.set(1,length,1);
-}
-function makeArm(index){
- const controller=renderer.xr.getController(index),grip=renderer.xr.getControllerGrip(index);
- rig.add(controller);rig.add(grip);
- controller.addEventListener('select',()=>aimMine(controller));
- controller.addEventListener('connected',()=>say('Controllers connected — point at the computer and press trigger.'));
- controller.addEventListener('disconnected',()=>say('Controller disconnected.'));
- const upper=makeSegment(.048,.06,skin),lower=makeSegment(.039,.05,skin);
- const elbow=new THREE.Mesh(new THREE.SphereGeometry(.047,10,8),skin);scene.add(elbow);
- const hand=new THREE.Group();grip.add(hand);
- const palm=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),handSkin);palm.scale.set(.072,.048,.095);palm.position.set(0,0,-.045);hand.add(palm);
- for(let f=0;f<4;f++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.055,3,6),fingerSkin);finger.position.set((f-1.5)*.034,-.012,-.13);finger.rotation.x=-.24;hand.add(finger)}
- const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.016,.052,3,6),fingerSkin);thumb.position.set(index===0?.072:-.072,-.005,-.06);thumb.rotation.z=index===0?-.75:.75;hand.add(thumb);
- const pointer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-3)]),new THREE.LineBasicMaterial({color:0x9cebd4,transparent:true,opacity:.35}));controller.add(pointer);
- arms.push({controller,grip,upper,lower,elbow,index,previous:null});
-}
-makeArm(0);makeArm(1);
-function updateArmVisuals(){
- for(const arm of arms){
-  if(!arm.grip.visible){arm.upper.visible=false;arm.lower.visible=false;arm.elbow.visible=false;continue}
-  const handPos=new THREE.Vector3();arm.grip.getWorldPosition(handPos);
-  const shoulder=camera.localToWorld(new THREE.Vector3(arm.index===0?-.17:.17,-.22,-.03));
-  const mid=shoulder.clone().lerp(handPos,.52);mid.y-=.055;
-  placeSegment(arm.upper,shoulder,mid);placeSegment(arm.lower,mid,handPos);arm.elbow.position.copy(mid);
-  arm.upper.visible=true;arm.lower.visible=true;arm.elbow.visible=true;
-}
-
-// Momentum-based arm-swing locomotion.
-const velocity=new THREE.Vector3(),gravity=9.8;
-function updateLocomotion(dt){
- if(!renderer.xr.isPresenting)return;
- let impulseX=0,impulseZ=0,hop=0;
- for(const arm of arms){
-  if(!arm.grip.visible)continue;
-  const p=arm.grip.position.clone();
-  if(arm.previous){
-   const delta=p.clone().sub(arm.previous);
-   const handLow=p.y<1.38&&p.y>.12,stroke=Math.hypot(delta.x,delta.z);
-   if(handLow&&stroke>.003&&stroke<.22){
-    impulseX-=delta.x*7.0;impulseZ-=delta.z*7.0;
-    if(delta.y<-.035)hop=Math.max(hop,Math.min(1.25,-delta.y*3.1));
-   }
-  }
-  arm.previous=p;
- }
- velocity.x+=impulseX;velocity.z+=impulseZ;
- const flatSpeed=Math.hypot(velocity.x,velocity.z);
- if(flatSpeed>4.6){velocity.x*=4.6/flatSpeed;velocity.z*=4.6/flatSpeed}
- if(hop>0&&rig.position.y<=.03)velocity.y=Math.max(velocity.y,hop);
- velocity.y-=gravity*dt;rig.position.x+=velocity.x*dt;rig.position.z+=velocity.z*dt;rig.position.y+=velocity.y*dt;
- if(rig.position.y<0){rig.position.y=0;velocity.y=0}
- const friction=Math.exp(-2.35*dt);velocity.x*=friction;velocity.z*=friction;
-}
-
-const vrButton=VRButton.createButton(renderer,{optionalFeatures:['local-floor','bounded-floor']});
-vrButton.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:4';
-document.body.appendChild(vrButton);
-renderer.xr.addEventListener('sessionstart',()=>{arms.forEach(a=>a.previous=null);say('VR ready — you are in front of the computer. Point and press trigger.')});
-renderer.xr.addEventListener('sessionend',()=>{velocity.set(0,0,0);say('VR ended. Press Enter VR to play again.')});
-
-// Desktop mouse/controller test.
-let yaw=0,pitch=0,keys={},dragging=false,lastX=0,lastY=0;
-renderer.domElement.addEventListener('click',event=>{
- if(renderer.xr.isPresenting)return;
- const rect=renderer.domElement.getBoundingClientRect();
- const direction=new THREE.Vector3((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height*2-1),.5).unproject(camera).sub(camera.position).normalize();
- interactFromRay(camera.position,direction);
-});
-renderer.domElement.addEventListener('mousedown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY});
-addEventListener('mouseup',()=>dragging=false);
-addEventListener('mousemove',e=>{if(dragging&&!renderer.xr.isPresenting){yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-1.15,Math.min(1.15,pitch-(e.clientY-lastY)*.003));camera.rotation.set(pitch,yaw,0,'YXZ');lastX=e.clientX;lastY=e.clientY}});
-addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-const clock=new THREE.Clock();
-renderer.setAnimationLoop(()=>{
- const dt=Math.min(clock.getDelta(),.04);
- if(!renderer.xr.isPresenting){
-  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=4.2;
-  if(keys.w)rig.position.addScaledVector(forward,dt*speed);
-  if(keys.s)rig.position.addScaledVector(forward,-dt*speed);
-  if(keys.a)rig.position.addScaledVector(right,-dt*speed);
-  if(keys.d)rig.position.addScaledVector(right,dt*speed);
-  camera.position.set(0,1.65,0);
- }
- updateLocomotion(dt);updateArmVisuals();
- const time=performance.now()*.001;
- for(const ore of ores){ore.rotation.y+=dt*.32;ore.position.y+=Math.sin(time*1.6+ore.position.x)*dt*.012}
- renderer.render(scene,camera);
-});
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-document.querySelector('#go').addEventListener('click',()=>document.querySelector('#start').style.display='none');
-</script>
+  <div class="maze-lines" aria-hidden="true"></div>
+  <main class="card" aria-live="polite">
+    <div class="eyebrow">A NEW VR ADVENTURE</div>
+    <h1>ZAKA<span>MONSTER MAYHEM</span></h1>
+    <div class="subtitle">VIRTUAL REALITY</div>
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="loading-label">LOADING<span class="dots"></span></div>
+    <div class="bar" aria-hidden="true"><div class="bar-fill"></div></div>
+    <div id="status">Waking up the monsters...</div>
+    <p class="note">LOADING SCREEN PREVIEW<br>Gameplay is not connected to this page yet.</p>
+  </main>
+  <script>
+    const messages = [
+      'Waking up the monsters...',
+      'Searching the maze...',
+      'Getting the jungle ready...',
+      'Preparing for mayhem...'
+    ];
+    let index = 0;
+    setInterval(() => {
+      index = (index + 1) % messages.length;
+      document.getElementById('status').textContent = messages[index];
+    }, 2400);
+  </script>
 </body>
 </html>
